@@ -91,7 +91,21 @@ Sketch uses 1262298 bytes (96%) of program storage space.
 Global variables use 55448 bytes (16%) of dynamic memory.
 ```
 
-**On-device test sketch** — `tests/esp32/V2VTests/V2VTests.ino` runs the same checks on a real ESP32 and prints one line per check plus a summary over serial at 115200 baud. Flash it to any ESP32 and read the output; no radio and no second board are needed, because it exercises the same `V2V_Security.cpp` and `V2V_Network.cpp` the firmware uses. It compiles for the ESP32: **295,937 bytes of flash (22%)** and **25,752 bytes of RAM (7%)**. It has **not been run on hardware here** — no board was available, so its output is unverified.
+**On-device test sketch** — `tests/esp32/V2VTests/V2VTests.ino` runs the same checks on a real ESP32 and prints one line per check plus a summary over serial at 115200 baud. Flash it to any ESP32 and read the output; no radio and no second board are needed, because it exercises the same `V2V_Security.cpp` and `V2V_Network.cpp` the firmware uses. It compiles for the ESP32: **295,937 bytes of flash (22%)** and **25,752 bytes of RAM (7%)**.
+
+It also **ran under ESP32 emulation**: the merged image was booted in Espressif QEMU 9.2.2 (`-M esp32`, flash attached as an MTD drive) and the sketch printed its full report over the emulated serial port:
+
+```
+== V2V test suite on ESP32 ==
+...
+== summary: 28 passed, 0 failed ==
+free heap after the run: 334896 bytes
+run time: 10 ms
+```
+
+Full serial log: [`docs/qemu-run.log`](docs/qemu-run.log).
+
+**What this does and does not prove.** It proves the code runs on the Xtensa target and gives the same verdicts there as on the host: all 28 checks in the sketch pass, the heap has 334,896 bytes free after the run, and the suite takes 10 ms. It does **not** prove anything about the radio: QEMU emulates the CPU and peripherals, not the ESP-NOW radio, the antenna or the road. The 10 ms is emulator time, not a measurement of the real chip's timing. It has still **not been run on a physical board** — no board was available.
 
 **Not verified:** there is no radio hardware test in this repository. Latency, real-world range, hop behaviour with three physical cars, and the effect of buildings or traffic on packet loss have not been measured. `Final.ino` is also not part of that build, because it includes `C_EKF.h`, the sensor-fusion module that belongs to another sub-team and is not in this folder.
 
@@ -121,6 +135,7 @@ The drawing above is an animated SVG of exactly that sequence: three cars, the t
 | `tests/test_v2v_security.cpp` | Host test suite (51 checks) |
 | `launch.json` | VS Code debug configuration |
 | `docs/v2v-scenario.svg` | Animated illustration of the three-car scenario (drawing, not test footage) |
+| `docs/qemu-run.log` | Serial output of the on-device test sketch running under QEMU |
 
 ## 🛠️ Build and test
 
@@ -146,7 +161,7 @@ WiFi, Firebase and the two V2V keys are macros in `ESP-NOW.h`. Every value there
 
 ## 🧪 Test cases
 
-Status key: **executed (host)** means it ran in the C++ test suite on a normal machine, and the result is in the output above. **planned** means it has not been run at all. No case is marked executed on hardware, because no radio test has been run.
+Status key: **executed (host)** means it ran in the C++ test suite on a normal machine, **executed (emulated)** means it ran on the ESP32 target under QEMU, and **planned** means it has not been run at all. No case is marked executed on physical hardware, because no radio test has been run.
 
 | ID | Scenario | Setup | Steps | Expected result | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -175,14 +190,15 @@ Status key: **executed (host)** means it ran in the C++ test suite on a normal m
 | TC-23 | Three vehicles interleaved | Host | 4 packets each from VEH1–VEH3 | 12 accepted, no false rejects | executed (host) |
 | TC-24 | Packet-loss accounting | Host | Skip sequences 5 and 6, deliver 7 | 2 lost packets, 1 gap event | executed (host) |
 | TC-25 | Firmware builds for the ESP32 | Host toolchain, arduino-cli + esp32 core | Compile the module | Build succeeds with no errors | executed (host build) |
-| TC-26 | Radio range, direct vs relayed | Three cars, open road | Drive apart until the direct link drops, compare with the relayed link | Relay extends usable range; distance recorded | planned |
-| TC-27 | End-to-end latency under load | Three cars, 10 Hz critical traffic | Timestamp on send and receive, 1,000 packets | Latency distribution recorded, no unproven target quoted | planned |
-| TC-28 | Packet loss with 10 / 25 / 50 vehicles | Bench or traffic generator | Add senders, log loss and adaptive-rate behaviour | Loss and rate adaptation measured, not predicted | planned |
-| TC-29 | Eavesdropping attempt | Third ESP32 with a sniffer, no keys | Capture broadcasts | Payload unreadable, header only | planned |
-| TC-30 | Injection attempt | Third ESP32 with the keys, forged BSM | Send a forged packet | Accepted only if valid, fresh and not a duplicate; otherwise rejected and counted | planned |
-| TC-31 | Replay and flood from a real radio | Third ESP32 replaying captured frames | Replay 100 frames, then flood | Replays rejected, flood rate-limited, VEH1 and VEH2 unaffected | planned |
-| TC-32 | Relay with an obstructed middle car | Three cars, VEH2 shielded | Send from VEH1 | VEH3 still receives through the relay, hop count visible in the log | planned |
-| TC-33 | Long-run stability | Three cars, 1 hour | Run continuously | No reboot, no memory growth, counters consistent | planned |
+| TC-26 | The on-device sketch runs the full check set on an ESP32 target | QEMU (Espressif 9.2.2, machine esp32), merged flash image | Boot the image, read the emulated serial port | 28 checks pass, 0 fail, summary printed | executed (emulated) |
+| TC-27 | Radio range, direct vs relayed | Three cars, open road | Drive apart until the direct link drops, compare with the relayed link | Relay extends usable range; distance recorded | planned |
+| TC-28 | End-to-end latency under load | Three cars, 10 Hz critical traffic | Timestamp on send and receive, 1,000 packets | Latency distribution recorded, no unproven target quoted | planned |
+| TC-29 | Packet loss with 10 / 25 / 50 vehicles | Bench or traffic generator | Add senders, log loss and adaptive-rate behaviour | Loss and rate adaptation measured, not predicted | planned |
+| TC-30 | Eavesdropping attempt | Third ESP32 with a sniffer, no keys | Capture broadcasts | Payload unreadable, header only | planned |
+| TC-31 | Injection attempt | Third ESP32 with the keys, forged BSM | Send a forged packet | Accepted only if valid, fresh and not a duplicate; otherwise rejected and counted | planned |
+| TC-32 | Replay and flood from a real radio | Third ESP32 replaying captured frames | Replay 100 frames, then flood | Replays rejected, flood rate-limited, VEH1 and VEH2 unaffected | planned |
+| TC-33 | Relay with an obstructed middle car | Three cars, VEH2 shielded | Send from VEH1 | VEH3 still receives through the relay, hop count visible in the log | planned |
+| TC-34 | Long-run stability | Three cars, 1 hour | Run continuously | No reboot, no memory growth, counters consistent | planned |
 
 ## 🧭 Future plan (not implemented, ordered by priority)
 

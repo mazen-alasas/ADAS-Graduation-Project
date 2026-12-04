@@ -97,17 +97,13 @@ Global variables use 55448 bytes (16%) of dynamic memory.
 
 ## 👤 Role in this project
 
-<img src="docs/author-avatar.png" alt="Ziad Mohamed" width="132" align="right" />
-
 Ziad Mohamed owned the IoT / network communication part of this ADAS graduation project and its testing: the ESP32 V2V module (ESP-NOW BSM broadcast, packet security, relay and congestion logic, Firebase cloud logging, I2C link to the ATmega32), the BSM simulator, and the timing instrumentation used to verify the pipeline. He also designed the sub-team logo and visual identity concepts that fed into the project's unified identity, and was responsible for the business side of the project together with Eng. Doaa.
 
 ## 🖼️ The scenario
 
-![Three-car V2V scenario](docs/v2v-scenario.png)
+The flow this module implements, in one line: **VEH1 brakes hard → its BSM is sealed and broadcast → VEH2 hears it directly and relays it one hop → VEH3 raises the forward-collision warning.**
 
-A short animated simulation of the same flow (car 1 brakes hard, the BSM reaches car 2 directly, car 2 relays it to car 3, car 3 raises the warning) is in `docs/v2v-scenario.gif`.
-
-Both images are **illustrations of the implemented logic, not real test footage**: they are drawn to match the code (direct hop, one relay hop, duplicate suppression, critical priority), and no camera or telemetry recording from the car was used.
+A three-car scenario illustration and an animated simulation of exactly that sequence are ready and will be added to this folder. They are drawings of the implemented logic, **not real test footage**: no camera or telemetry recording from the car was used, and nothing in them is a measurement.
 
 ## 📁 Files
 
@@ -119,7 +115,6 @@ Both images are **illustrations of the implemented logic, not real test footage*
 | `V2V_Network.h` / `.cpp` | Priority classes, adaptive telemetry rate, send counters |
 | `Final.ino` | Setup and the dual-core FreeRTOS tasks |
 | `tests/test_v2v_security.cpp` | Host test suite (51 checks) |
-| `docs/` | Scenario illustration and animated simulation |
 | `launch.json` | VS Code debug configuration |
 
 ## 🛠️ Build and test

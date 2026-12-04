@@ -1,16 +1,26 @@
 # 🛡️ Network, Security & Testing
 
+## 🖼️ The scenario in one picture
+
+The flow this module implements, in one line: **VEH1 brakes hard → its BSM is sealed and broadcast → VEH2 hears it directly and relays it one hop → VEH3 raises the forward-collision warning.**
+
+![Three-car V2V scenario: VEH1 brakes, VEH2 receives and relays the BSM, VEH3 raises the warning](docs/v2v-scenario.svg)
+
+The drawing above is an animated SVG of exactly that sequence: three cars, the traffic light, and the BSM packets moving from VEH1 to VEH2 to VEH3 with the warning light on the third car. It is a **drawing of the implemented logic, not test footage**: no camera or telemetry recording from the car was used, and nothing in it is a measurement. Source: [`docs/v2v-scenario.svg`](docs/v2v-scenario.svg).
+
+## 📖 Overview
+
 The vehicle-to-vehicle communication, security and testing module of the ADAS graduation project. Three prototype cars each carry an ESP32 that broadcasts live vehicle data over ESP-NOW, relays what it hears to extend the radio range, and mirrors the data to Firebase. A second ESP32 link over I2C feeds the car's ATmega32 controller.
 
 Everything in this folder is his part of the project: the V2V link, the packet security layer, the relay and congestion logic, the cloud link, and the tests around them. The sensor-fusion (EKF) code is a different sub-team's work and is not in this folder.
 
-## 📡 Why ESP-NOW for this link
+## 👤 Role in this project
 
-- **No infrastructure.** ESP-NOW sends frames directly between ESP32 radios: no router, no access point, no SIM card and no mobile network. Two cars that are in range talk even where there is no coverage, which is the case on the roads this prototype targets.
-- **License-exempt spectrum.** It runs in the 2.4 GHz ISM band, which needs no licensed frequency allocation. In Egypt the 2.4 GHz Wi-Fi band allows channels **1 to 13, indoor use, up to 100 mW** ([Wi-Fi RegDB country table for Egypt](https://regdb.lizardsystems.com/country/EG), which reflects NTRA rules; channel 14 is not allowed). The channel plan in this module therefore stays inside 1–13, and the non-overlapping 1 / 6 / 11 are the only ones used for hopping.
-- **Small frames, low latency.** ESP-NOW caps a frame at 250 bytes. One sealed BSM here is **81 bytes** (18-byte header + 47-byte BSM + 16-byte tag), so the whole safety message fits with room to spare.
+<img src="https://github.com/zeyad-mohamedd.png?size=200" alt="Ziad Mohamed" width="132" align="right" />
 
-## ✨ What it does
+Ziad Mohamed owned the IoT / network communication part of this ADAS graduation project and its testing: the ESP32 V2V module (ESP-NOW BSM broadcast, packet security, relay and congestion logic, Firebase cloud logging, I2C link to the ATmega32), the BSM simulator, and the timing instrumentation used to verify the pipeline. He also designed the sub-team logo and visual identity concepts that fed into the project's unified identity, and was responsible for the business side of the project together with Eng. Doaa.
+
+## ✨ Key features
 
 - 📡 **V2V broadcast over ESP-NOW** — every message is a Basic Safety Message (BSM) with SAE J2735-style fields: message count, vehicle ID, timestamp (DSecond), latitude, longitude, elevation, accuracy, transmission state, speed, heading, steering angle, acceleration, brakes and vehicle size.
 - 🔐 **Encrypted, authenticated packets** — AES-128-CTR for confidentiality and HMAC-SHA256 for integrity and authenticity, with the header inside the MAC.
@@ -22,7 +32,23 @@ Everything in this folder is his part of the project: the V2V link, the packet s
 - ⚡ **Dual-core FreeRTOS design** — communication runs on its own core with mutex-protected shared data, so sending never blocks real-time processing.
 - 🧪 **Testing without hardware** — a BSM simulator, `micros()` timing logs, and a host test suite for the security and congestion logic (see [Verification](#-verification)).
 
-## 🔐 Packet security
+## 🕸️ Mesh relaying
+
+`v2v_handle_incoming()` is the single receive path: authenticate, decrypt, suppress duplicates, then decide whether to relay.
+
+- A packet with `hop_count < 3` is re-sealed with `hop_count + 1` and broadcast again; a packet at the limit is delivered but not forwarded.
+- The duplicate check is the same per-sender sequence window that blocks replays, so each node forwards a given packet at most once.
+- A relay re-seals the same plaintext under the same nonce, which produces the same ciphertext: nothing new is exposed, and receivers still see one authenticated packet per origin sequence.
+
+## 🚦 Congestion handling
+
+`V2V_Network.h` schedules what goes on the air:
+
+- **Priority classes.** Critical safety messages (10 Hz) drain before telemetry (1 Hz), so a burst of telemetry can never delay a warning.
+- **Adaptive rate.** When measured loss passes 5% over at least 20 packets, the telemetry interval doubles, up to 8× the 1 s base. Below 1% loss it halves back towards the base. Critical traffic keeps its 10 Hz cadence: the adaptation spends less airtime on what can wait, it never slows a warning.
+- **Packet-loss accounting.** Sequence gaps per sender are counted as lost packets and reported on the serial log.
+
+## 🔐 Packet format and security
 
 Every broadcast is sealed before it leaves the radio (`V2V_Security.h`):
 
@@ -46,21 +72,11 @@ Every broadcast is sealed before it leaves the radio (`V2V_Security.h`):
 - A token bucket per sender (burst 12, refill 10 per second) stops one noisy or spoofed sender from starving the others.
 - The crypto is a small self-contained implementation (no mbedtls, no OpenSSL) so the exact same file runs on the ESP32 and on a host, and the primitives are checked against published vectors.
 
-## 🕸️ Mesh relaying
+## 📡 Why ESP-NOW, and the Egypt channels
 
-`v2v_handle_incoming()` is the single receive path: authenticate, decrypt, suppress duplicates, then decide whether to relay.
-
-- A packet with `hop_count < 3` is re-sealed with `hop_count + 1` and broadcast again; a packet at the limit is delivered but not forwarded.
-- The duplicate check is the same per-sender sequence window that blocks replays, so each node forwards a given packet at most once.
-- A relay re-seals the same plaintext under the same nonce, which produces the same ciphertext: nothing new is exposed, and receivers still see one authenticated packet per origin sequence.
-
-## 🚦 Congestion handling
-
-`V2V_Network.h` schedules what goes on the air:
-
-- **Priority classes.** Critical safety messages (10 Hz) drain before telemetry (1 Hz), so a burst of telemetry can never delay a warning.
-- **Adaptive rate.** When measured loss passes 5% over at least 20 packets, the telemetry interval doubles, up to 8× the 1 s base. Below 1% loss it halves back towards the base. Critical traffic keeps its 10 Hz cadence: the adaptation spends less airtime on what can wait, it never slows a warning.
-- **Packet-loss accounting.** Sequence gaps per sender are counted as lost packets and reported on the serial log.
+- **No infrastructure.** ESP-NOW sends frames directly between ESP32 radios: no router, no access point, no SIM card and no mobile network. Two cars that are in range talk even where there is no coverage, which is the case on the roads this prototype targets.
+- **License-exempt spectrum.** It runs in the 2.4 GHz ISM band, which needs no licensed frequency allocation. In Egypt the 2.4 GHz Wi-Fi band allows channels **1 to 13, indoor use, up to 100 mW** ([Wi-Fi RegDB country table for Egypt](https://regdb.lizardsystems.com/country/EG), which reflects NTRA rules; channel 14 is not allowed). The channel plan in this module therefore stays inside 1–13, and the non-overlapping 1 / 6 / 11 are the only ones used for hopping.
+- **Small frames, low latency.** ESP-NOW caps a frame at 250 bytes. One sealed BSM here is **81 bytes** (18-byte header + 47-byte BSM + 16-byte tag), so the whole safety message fits with room to spare.
 
 ## 📊 Verification
 
@@ -109,56 +125,6 @@ Full serial log: [`docs/qemu-run.log`](docs/qemu-run.log).
 
 **Not verified:** there is no radio hardware test in this repository. Latency, real-world range, hop behaviour with three physical cars, and the effect of buildings or traffic on packet loss have not been measured. `Final.ino` is also not part of that build, because it includes `C_EKF.h`, the sensor-fusion module that belongs to another sub-team and is not in this folder.
 
-## 👤 Role in this project
-
-<img src="https://github.com/zeyad-mohamedd.png?size=200" alt="Ziad Mohamed" width="132" align="right" />
-
-Ziad Mohamed owned the IoT / network communication part of this ADAS graduation project and its testing: the ESP32 V2V module (ESP-NOW BSM broadcast, packet security, relay and congestion logic, Firebase cloud logging, I2C link to the ATmega32), the BSM simulator, and the timing instrumentation used to verify the pipeline. He also designed the sub-team logo and visual identity concepts that fed into the project's unified identity, and was responsible for the business side of the project together with Eng. Doaa.
-
-## 🖼️ The scenario
-
-The flow this module implements, in one line: **VEH1 brakes hard → its BSM is sealed and broadcast → VEH2 hears it directly and relays it one hop → VEH3 raises the forward-collision warning.**
-
-![Three-car V2V scenario: VEH1 brakes, VEH2 receives and relays the BSM, VEH3 raises the warning](docs/v2v-scenario.svg)
-
-The drawing above is an animated SVG of exactly that sequence: three cars, the traffic light, and the BSM packets moving from VEH1 to VEH2 to VEH3 with the warning light on the third car. It is a **drawing of the implemented logic, not test footage**: no camera or telemetry recording from the car was used, and nothing in it is a measurement. Source: [`docs/v2v-scenario.svg`](docs/v2v-scenario.svg).
-
-## 📁 Files
-
-| File | What it does |
-| --- | --- |
-| `ESP-NOW.h` | BSM structures, WiFi/Firebase/V2V configuration, prototypes |
-| `ESP-NOW.cpp` | WiFi, ESP-NOW send/receive with sealing and relaying, Firebase upload with retry, I2C responses, BSM simulator |
-| `V2V_Security.h` / `.cpp` | Packet format, AES-128-CTR, HMAC-SHA256, replay window, rate limit, relay decision |
-| `V2V_Network.h` / `.cpp` | Priority classes, adaptive telemetry rate, send counters |
-| `Final.ino` | Setup and the dual-core FreeRTOS tasks |
-| `tests/test_v2v_security.cpp` | Host test suite (51 checks) |
-| `launch.json` | VS Code debug configuration |
-| `docs/v2v-scenario.svg` | Animated illustration of the three-car scenario (drawing, not test footage) |
-| `docs/qemu-run.log` | Serial output of the on-device test sketch running under QEMU |
-
-## 🛠️ Build and test
-
-Firmware: open the folder with the Arduino IDE for ESP32, or with `arduino-cli`:
-
-```
-arduino-cli compile --fqbn esp32:esp32:esp32 .
-```
-
-Tests, on any machine with a C++ compiler:
-
-```
-g++ -std=c++17 -O2 -Wall -Wextra -o test_v2v_security \
-    tests/test_v2v_security.cpp V2V_Security.cpp V2V_Network.cpp
-./test_v2v_security
-```
-
-Requirements: an ESP32 board with the Arduino core, the [Firebase Arduino Client Library for ESP8266 and ESP32](https://github.com/mobizt/Firebase-ESP-Client), and a WiFi network for the cloud link.
-
-## 🔑 Keys and credentials
-
-WiFi, Firebase and the two V2V keys are macros in `ESP-NOW.h`. Every value there is a placeholder; replace them with your own and never commit real credentials. Both vehicles in the platoon must use the same AES and HMAC keys.
-
 ## 🧪 Test cases
 
 Status key: **executed (host)** means it ran in the C++ test suite on a normal machine, **executed (emulated)** means it ran on the ESP32 target under QEMU, and **planned** means it has not been run at all. No case is marked executed on physical hardware, because no radio test has been run.
@@ -200,6 +166,28 @@ Status key: **executed (host)** means it ran in the C++ test suite on a normal m
 | TC-33 | Relay with an obstructed middle car | Three cars, VEH2 shielded | Send from VEH1 | VEH3 still receives through the relay, hop count visible in the log | planned |
 | TC-34 | Long-run stability | Three cars, 1 hour | Run continuously | No reboot, no memory growth, counters consistent | planned |
 
+## 🛠️ Build and test
+
+Firmware: open the folder with the Arduino IDE for ESP32, or with `arduino-cli`:
+
+```
+arduino-cli compile --fqbn esp32:esp32:esp32 .
+```
+
+Tests, on any machine with a C++ compiler:
+
+```
+g++ -std=c++17 -O2 -Wall -Wextra -o test_v2v_security \
+    tests/test_v2v_security.cpp V2V_Security.cpp V2V_Network.cpp
+./test_v2v_security
+```
+
+Requirements: an ESP32 board with the Arduino core, the [Firebase Arduino Client Library for ESP8266 and ESP32](https://github.com/mobizt/Firebase-ESP-Client), and a WiFi network for the cloud link.
+
+## 🔑 Keys and credentials
+
+WiFi, Firebase and the two V2V keys are macros in `ESP-NOW.h`. Every value there is a placeholder; replace them with your own and never commit real credentials. Both vehicles in the platoon must use the same AES and HMAC keys.
+
 ## 🧭 Future plan (not implemented, ordered by priority)
 
 None of the items below are in this folder. They are ordered by how much they would add to the V2V safety goal against what they cost to build. The reason they are not built is memory: the ESP32 in the car also runs the sensor-fusion (EKF) firmware, and both firmwares share one budget. The build measured here already uses **1,262,298 bytes of flash (96% of 1,310,720)** and **55,448 bytes of RAM (16%)**, so headroom is small. Nothing below is claimed as done anywhere in this repository.
@@ -211,3 +199,17 @@ None of the items below are in this folder. They are ordered by how much they wo
 5. **Load and penetration testing.** The book's 10 / 25 / 50-vehicle latency and packet-loss tables and its eavesdropping and tampering percentages are **not measured here and are not quoted as results**; they stay as design targets until a test produces them. The same goes for penetration tests against the real radios (eavesdrop, inject, replay, flood), which need the hardware in hand.
 6. **Channel hopping across 1 / 6 / 11 with TDMA or tuned CSMA/CA.** Good for dense traffic, but it is the largest code and memory cost of the list, and it only pays off once there are enough cars on the road to contend.
 7. **RTS/CTS above 200 bytes and fragmentation.** Last, because a sealed BSM is 81 bytes: the fragmentation path would never run for the traffic this module actually sends.
+
+## 📁 Files
+
+| File | What it does |
+| --- | --- |
+| `ESP-NOW.h` | BSM structures, WiFi/Firebase/V2V configuration, prototypes |
+| `ESP-NOW.cpp` | WiFi, ESP-NOW send/receive with sealing and relaying, Firebase upload with retry, I2C responses, BSM simulator |
+| `V2V_Security.h` / `.cpp` | Packet format, AES-128-CTR, HMAC-SHA256, replay window, rate limit, relay decision |
+| `V2V_Network.h` / `.cpp` | Priority classes, adaptive telemetry rate, send counters |
+| `Final.ino` | Setup and the dual-core FreeRTOS tasks |
+| `tests/test_v2v_security.cpp` | Host test suite (51 checks) |
+| `launch.json` | VS Code debug configuration |
+| `docs/v2v-scenario.svg` | Animated illustration of the three-car scenario (drawing, not test footage) |
+| `docs/qemu-run.log` | Serial output of the on-device test sketch running under QEMU |

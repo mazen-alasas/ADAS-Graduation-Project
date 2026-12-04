@@ -97,13 +97,17 @@ Global variables use 55448 bytes (16%) of dynamic memory.
 
 ## 👤 Role in this project
 
+<img src="https://github.com/zeyad-mohamedd.png?size=200" alt="Ziad Mohamed" width="132" align="right" />
+
 Ziad Mohamed owned the IoT / network communication part of this ADAS graduation project and its testing: the ESP32 V2V module (ESP-NOW BSM broadcast, packet security, relay and congestion logic, Firebase cloud logging, I2C link to the ATmega32), the BSM simulator, and the timing instrumentation used to verify the pipeline. He also designed the sub-team logo and visual identity concepts that fed into the project's unified identity, and was responsible for the business side of the project together with Eng. Doaa.
 
 ## 🖼️ The scenario
 
 The flow this module implements, in one line: **VEH1 brakes hard → its BSM is sealed and broadcast → VEH2 hears it directly and relays it one hop → VEH3 raises the forward-collision warning.**
 
-A three-car scenario illustration and an animated simulation of exactly that sequence are ready and will be added to this folder. They are drawings of the implemented logic, **not real test footage**: no camera or telemetry recording from the car was used, and nothing in them is a measurement.
+![Three-car V2V scenario: VEH1 brakes, VEH2 receives and relays the BSM, VEH3 raises the warning](docs/v2v-scenario.svg)
+
+The drawing above is an animated SVG of exactly that sequence: three cars, the traffic light, and the BSM packets moving from VEH1 to VEH2 to VEH3 with the warning light on the third car. It is a **drawing of the implemented logic, not test footage**: no camera or telemetry recording from the car was used, and nothing in it is a measurement. Source: [`docs/v2v-scenario.svg`](docs/v2v-scenario.svg).
 
 ## 📁 Files
 
@@ -116,6 +120,7 @@ A three-car scenario illustration and an animated simulation of exactly that seq
 | `Final.ino` | Setup and the dual-core FreeRTOS tasks |
 | `tests/test_v2v_security.cpp` | Host test suite (51 checks) |
 | `launch.json` | VS Code debug configuration |
+| `docs/v2v-scenario.svg` | Animated illustration of the three-car scenario (drawing, not test footage) |
 
 ## 🛠️ Build and test
 

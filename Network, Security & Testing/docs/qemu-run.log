@@ -1,0 +1,67 @@
+# QEMU run of the on-device test sketch (tests/esp32/V2VTests)
+
+Command (Espressif QEMU 9.2.2, machine esp32):
+
+    qemu-system-xtensa -M esp32 -nographic -serial mon:stdio \
+      -drive file=V2VTests.ino.merged.bin,if=mtd,format=raw
+
+The sketch was built with arduino-cli (esp32 core 4.0.0, fqbn esp32:esp32:esp32)
+and the merged image flashed into the emulated SPI flash. Serial output, verbatim:
+
+Adding SPI flash device
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x12 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:1
+load:0x3fff0040,len:4868
+load:0x40078000,len:16516
+load:0x40080400,len:3580
+entry 0x400805b4
+
+== V2V test suite on ESP32 ==
+
+[crypto vectors]
+[PASS] AES-128 matches FIPS-197 C.1
+[PASS] SHA-256 matches FIPS-180-4
+[PASS] HMAC-SHA256 matches RFC 4231 case 1
+
+[packet authentication]
+[PASS] seal produces a packet
+[PASS] valid packet accepted
+[PASS] payload recovered
+[PASS] payload is encrypted on the wire
+[PASS] tampered ciphertext rejected
+[PASS] tampered tag rejected
+[PASS] edited sender rejected
+[PASS] truncated packet rejected
+
+[replay protection]
+[PASS] first packet accepted
+[PASS] replay rejected
+[PASS] in-window late packet accepted
+[PASS] out-of-window sequence rejected
+[PASS] stale timestamp rejected
+
+[rate limit]
+[PASS] burst limited to the budget
+[PASS] budget refills with time
+
+[mesh relay]
+[PASS] hop 0 accepted
+[PASS] hop 0 relayed as hop 1
+[PASS] duplicate suppressed
+[PASS] duplicate not relayed
+[PASS] hop limit packet accepted
+[PASS] hop limit packet not relayed
+
+[congestion]
+[PASS] critical drains before telemetry
+[PASS] telemetry interval starts at 1 s
+[PASS] loss above 5% doubles the interval
+[PASS] clean link halves it back
+
+== summary: 28 passed, 0 failed ==
+free heap after the run: 334896 bytes
+run time: 10 ms

@@ -1,5 +1,7 @@
 #include "ESP-NOW.h"
 
+#include "V2V_Network.h"
+
 std::queue<BSMcoreData> dataQueue; // For Firebase upload only
 bool firebaseConnected = false;
 unsigned long lastReconnectAttempt = 0;
@@ -9,6 +11,7 @@ FirebaseConfig config;
 TaskHandle_t Core1Task;
 uint8_t broadcastAddress[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 BSMcoreData BSM;
+uint32_t v2vTxSequence = 0; // per-vehicle counter for the secure V2V packets
 
 TwoWire ESP_NOW_I2C(0);
 
@@ -134,26 +137,82 @@ bool setupESP_NOW() {
     return false;
   }
 
+  if (!setupV2VSecurity()) {
+    Serial.println("V2V security initialization failed");
+    return false;
+  }
+
   Serial.println("ESP-NOW initialized successfully");
   return true;
+}
+
+/**
+ * @brief Initializes the V2V packet security layer.
+ *
+ * The AES-128 and HMAC-SHA256 keys come from ESP-NOW.h (placeholders there).
+ * The boot id is drawn from the hardware random generator so a reboot never
+ * reuses the AES-CTR nonces of a previous session.
+ *
+ * @return true when the keys were loaded, false otherwise.
+ */
+bool setupV2VSecurity() {
+  uint32_t bootId = esp_random();
+  if (!v2v_security_init(V2V_AES_KEY, V2V_HMAC_KEY, bootId)) {
+    return false;
+  }
+  v2vTxSequence = 0;
+  Serial.printf("[V2V] security ready (vehicle %u, boot id 0x%08X)\n",
+                (unsigned)V2V_VEHICLE_ID, (unsigned)bootId);
+  return true;
+}
+
+/**
+ * @brief Prints the accepted/rejected counters and the packet-loss totals.
+ */
+void v2vPrintStats() {
+  const V2V_Stats *s = v2v_security_stats();
+  Serial.printf(
+      "[V2V] stats ok=%u auth=%u replay=%u stale=%u rate=%u format=%u "
+      "sender=%u gaps=%u lost=%u\n",
+      (unsigned)s->accepted, (unsigned)s->rejected_auth,
+      (unsigned)s->rejected_replay, (unsigned)s->rejected_stale,
+      (unsigned)s->rejected_rate, (unsigned)s->rejected_format,
+      (unsigned)s->rejected_sender, (unsigned)s->sequence_gaps,
+      (unsigned)s->lost_packets);
 }
 
 /**
  * @brief Sends a BSMcoreData struct via ESP-NOW to all connected peers in
  * broadcast mode.
  *
+ * The BSM is sealed first (AES-128-CTR + HMAC-SHA256, sequence number and
+ * timestamp in the authenticated header) so a listener without the keys
+ * cannot read it and nobody can inject or replay a message.
+ *
  * @param[in] data The BSMcoreData struct to send.
  * @return void
  */
 void sendBroadcastESP_NOW(BSMcoreData data) {
-  esp_now_message msg;
-  msg.data = data;
+  uint8_t packet[V2V_MAX_PACKET];
 
-  esp_err_t result =
-      esp_now_send(broadcastAddress, (uint8_t *)&msg, sizeof(msg));
+  v2vTxSequence++;
+  size_t packetLen = v2v_seal((uint16_t)V2V_VEHICLE_ID, v2vTxSequence,
+                              (uint32_t)millis(), 0, V2V_PRIORITY_CRITICAL,
+                              (const uint8_t *)&data,
+                              (uint8_t)sizeof(BSMcoreData), packet,
+                              sizeof(packet));
+
+  if (packetLen == 0) {
+    Serial.println("ESP-NOW broadcast not sent: sealing failed");
+    return;
+  }
+
+  esp_err_t result = esp_now_send(broadcastAddress, packet, packetLen);
 
   if (result == ESP_OK) {
-    Serial.println("ESP-NOW broadcast sent successfully");
+    Serial.printf("ESP-NOW broadcast sent successfully (VEH%u seq %u, %u bytes)\n",
+                  (unsigned)V2V_VEHICLE_ID, (unsigned)v2vTxSequence,
+                  (unsigned)packetLen);
   } else {
     Serial.println("ESP-NOW broadcast failed: " + String(result));
   }
@@ -220,31 +279,61 @@ bool sendToFirebaseWithRetry(BSMcoreData data) {
 /**
  * @brief Callback function that processes incoming ESP-NOW data packets.
  *
- * This function is called when data is received via ESP-NOW. It checks if the
- * data length matches the expected size of an `esp_now_message`. If so, it
- * deserializes the data into a `esp_now_message` struct, prints the MAC address
- * of the sender, and forwards the data to an ATmega device for further
- * processing. Note: The data is not uploaded to Firebase in this function.
+ * Every packet is authenticated and decrypted by v2v_open() before anything
+ * else happens: a wrong key, an edited byte, a replayed sequence number, a
+ * stale timestamp or a sender over its rate budget is counted and dropped.
+ * Accepted packets report the sender vehicle and sequence number, and any
+ * sequence gap is reported as packet loss.
+ *
+ * Note: forwarding to the ATmega is disabled and the data is not uploaded to
+ * Firebase in this function.
  *
  * @param[in] mac_addr     The MAC address of the sender.
  * @param[in] incomingData Pointer to the received data buffer.
  * @param[in] len          Length of the received data.
  */
 void OnDataRecv(const uint8_t *mac_addr, const uint8_t *incomingData, int len) {
-  if (len == sizeof(esp_now_message)) {
-    esp_now_message msg;
-    memcpy(&msg, incomingData, sizeof(msg));
+  static uint32_t lastLostPackets = 0;
+  V2V_Opened opened;
+  uint8_t relayPacket[V2V_MAX_PACKET];
+  size_t relayLen = 0;
 
-    Serial.print("Received data from: ");
-    for (int i = 0; i < 6; i++) {
-      Serial.print(mac_addr[i], HEX);
-      if (i < 5) Serial.print(":");
-    }
-    Serial.println();
+  V2V_Result result = v2v_handle_incoming(
+      incomingData, (size_t)len, (uint32_t)millis(), &opened, relayPacket,
+      sizeof(relayPacket), &relayLen);
 
-    //sendToATmega(msg.data);
-    Serial.println("Data received via ESP-NOW (forward to ATmega disabled, not uploaded to Firebase)");
+  if (result != V2V_OK) {
+    Serial.printf("[V2V] packet from %02X:%02X:%02X:%02X:%02X:%02X rejected: %s\n",
+                  mac_addr[0], mac_addr[1], mac_addr[2], mac_addr[3],
+                  mac_addr[4], mac_addr[5], v2v_result_name(result));
+    return;
   }
+
+  Serial.printf("[V2V] accepted VEH%u seq %u, %u byte payload\n",
+                (unsigned)opened.sender_id, (unsigned)opened.sequence,
+                (unsigned)opened.payload_len);
+
+  // Packet-loss accounting: gaps in a sender's sequence are counted for us.
+  uint32_t lost = v2v_security_stats()->lost_packets;
+  if (lost != lastLostPackets) {
+    Serial.printf("[V2V] packet loss: %u new, %u total\n",
+                  (unsigned)(lost - lastLostPackets), (unsigned)lost);
+    lastLostPackets = lost;
+  }
+
+  // Mesh relaying: the first time this node sees a packet it forwards it one
+  // hop further, until the hop limit is reached. Duplicates never get here.
+  if (relayLen > 0) {
+    esp_err_t relayResult = esp_now_send(broadcastAddress, relayPacket, relayLen);
+    Serial.printf("[V2V] relayed as hop %u (%u bytes): %s\n",
+                  (unsigned)(opened.hop_count + 1), (unsigned)relayLen,
+                  relayResult == ESP_OK ? "ok" : "failed");
+  }
+
+  // sendToATmega(msg.data);
+  Serial.println(
+      "Data received via ESP-NOW (forward to ATmega disabled, not uploaded "
+      "to Firebase)");
 }
 
 /**

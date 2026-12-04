@@ -91,6 +91,8 @@ Sketch uses 1262298 bytes (96%) of program storage space.
 Global variables use 55448 bytes (16%) of dynamic memory.
 ```
 
+**On-device test sketch** — `tests/esp32/V2VTests/V2VTests.ino` runs the same checks on a real ESP32 and prints one line per check plus a summary over serial at 115200 baud. Flash it to any ESP32 and read the output; no radio and no second board are needed, because it exercises the same `V2V_Security.cpp` and `V2V_Network.cpp` the firmware uses. It compiles for the ESP32: **295,937 bytes of flash (22%)** and **25,752 bytes of RAM (7%)**. It has **not been run on hardware here** — no board was available, so its output is unverified.
+
 **Not verified:** there is no radio hardware test in this repository. Latency, real-world range, hop behaviour with three physical cars, and the effect of buildings or traffic on packet loss have not been measured. `Final.ino` is also not part of that build, because it includes `C_EKF.h`, the sensor-fusion module that belongs to another sub-team and is not in this folder.
 
 ## 👤 Role in this project

@@ -9,6 +9,8 @@
 
 #include <queue>
 
+#include "V2V_Security.h"
+
 /* Include Section End */
 
 #define WIFI_SSID               "yasser"
@@ -22,6 +24,20 @@
 #define ESP_NOW_FREQ            100000
 #define RECONNECT_INTERVAL      5000
 #define FIREBASE_TIMEOUT        30000
+
+/* ---------------- V2V link security (V2V_Security.h) ---------------- */
+#define V2V_VEHICLE_ID          1  /* this car: VEH1..VEH3 in the prototype */
+
+/* Placeholder keys: replace both with your own 16 random bytes before
+   flashing. Every vehicle in the platoon must use the same pair.
+   Never commit real keys. */
+static const uint8_t V2V_AES_KEY[V2V_KEY_LEN] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+static const uint8_t V2V_HMAC_KEY[V2V_KEY_LEN] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
+
 
 #pragma pack(push, 1)
 typedef struct {
@@ -55,6 +71,7 @@ extern FirebaseConfig config;
 extern TaskHandle_t Core1Task;
 extern uint8_t broadcastAddress[];
 extern BSMcoreData BSM;
+extern uint32_t v2vTxSequence;
 
 extern TwoWire ESP_NOW_I2C;
 
@@ -62,6 +79,8 @@ void BSMrequestEvent();
 void setupWiFi();
 void setupFirebase();
 bool setupESP_NOW();
+bool setupV2VSecurity();
+void v2vPrintStats();
 void sendToATmega(BSMcoreData data);
 void sendBroadcastESP_NOW(BSMcoreData data);
 bool sendToFirebaseWithRetry(BSMcoreData data);

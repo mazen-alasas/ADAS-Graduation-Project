@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-labelledby="title desc">
+  <title id="title">Three-car V2V safety message with mesh relay</title>
+  <desc id="desc">Illustration of the implemented logic: VEH1 brakes, its encrypted BSM is broadcast, VEH2 receives it and relays it one hop, VEH3 raises the forward-collision warning. A simulation, not real test footage.</desc>
+
+  <defs>
+    <path id="arc1" d="M290 390 C 360 300, 430 300, 500 390" fill="none"/>
+    <path id="arc2" d="M670 390 C 740 310, 810 310, 880 390" fill="none"/>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7f9fc"/>
+      <stop offset="100%" stop-color="#eef2f8"/>
+    </linearGradient>
+    <radialGradient id="brake" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#ff6b5e" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#ff6b5e" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="620" fill="url(#sky)"/>
+
+  <text x="40" y="52" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="bold" fill="#1b2230">V2V safety message with mesh relay - three-car prototype</text>
+  <text x="40" y="82" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#55606f">Simulation of the implemented logic: AES-128-CTR + HMAC-SHA256 packets,</text>
+  <text x="40" y="104" font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#55606f">critical priority at 10 Hz, at most 3 relay hops, duplicates suppressed.</text>
+
+  <!-- road -->
+  <rect x="0" y="300" width="1200" height="220" fill="#3a3e46"/>
+  <rect x="0" y="300" width="1200" height="6" fill="#787e88"/>
+  <rect x="0" y="514" width="1200" height="6" fill="#787e88"/>
+  <g fill="#f0f0eb">
+    <rect x="0" y="404" width="46" height="8"/>
+    <rect x="90" y="404" width="46" height="8"/>
+    <rect x="180" y="404" width="46" height="8"/>
+    <rect x="270" y="404" width="46" height="8"/>
+    <rect x="360" y="404" width="46" height="8"/>
+    <rect x="450" y="404" width="46" height="8"/>
+    <rect x="540" y="404" width="46" height="8"/>
+    <rect x="630" y="404" width="46" height="8"/>
+    <rect x="720" y="404" width="46" height="8"/>
+    <rect x="810" y="404" width="46" height="8"/>
+    <rect x="900" y="404" width="46" height="8"/>
+    <rect x="990" y="404" width="46" height="8"/>
+    <rect x="1080" y="404" width="46" height="8"/>
+    <rect x="1170" y="404" width="46" height="8"/>
+  </g>
+
+  <!-- traffic light -->
+  <rect x="1066" y="266" width="8" height="34" fill="#5a5e64"/>
+  <rect x="1040" y="150" width="62" height="120" rx="12" fill="#2c3036" stroke="#181c20" stroke-width="3"/>
+  <circle cx="1071" cy="182" r="15" fill="#d23c32">
+    <animate attributeName="opacity" values="1;1;0.55;1" dur="3s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="1071" cy="216" r="15" fill="#3a3520"/>
+  <circle cx="1071" cy="250" r="15" fill="#20301f"/>
+  <text x="1034" y="128" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#5b6470">traffic light (red)</text>
+
+  <!-- arc labels -->
+  <text x="308" y="288" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#2a5ab0">BSM  hop 0 -&gt; hop 1</text>
+  <text x="714" y="298" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#2a5ab0">relay  hop 1 -&gt; hop 2</text>
+  <use xlink:href="#arc1" stroke="#a8c2ea" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>
+  <use xlink:href="#arc2" stroke="#b9cdea" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>
+
+  <!-- car 1 -->
+  <g>
+    <text x="176" y="336" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#2b3240">VEH1</text>
+    <ellipse cx="211" cy="466" rx="92" ry="10" fill="#e2e6ec"/>
+    <rect x="120" y="360" width="170" height="96" rx="18" fill="#4285d6" stroke="#1e2228" stroke-width="3"/>
+    <rect x="146" y="374" width="118" height="32" rx="10" fill="#cee2f0"/>
+    <circle cx="148" cy="446" r="13" fill="#26282c"/><circle cx="155" cy="453" r="6" fill="#969ca4"/>
+    <circle cx="266" cy="446" r="13" fill="#26282c"/><circle cx="273" cy="453" r="6" fill="#969ca4"/>
+    <circle cx="274" cy="406" r="6" fill="#fff0be"/>
+    <circle cx="130" cy="406" r="6" fill="#963c3c">
+      <animate attributeName="fill" values="#963c3c;#ff463c;#963c3c" dur="1.6s" repeatCount="indefinite" begin="0.3s"/>
+    </circle>
+    <ellipse cx="118" cy="406" rx="34" ry="18" fill="url(#brake)">
+      <animate attributeName="opacity" values="0;0;0.95;0.55;0.95;0.6;0.95;0.8;0" dur="4s" repeatCount="indefinite"/>
+    </ellipse>
+    <text x="130" y="424" font-family="Arial, Helvetica, sans-serif" font-size="12" fill="#ffd9d4">
+      <animate attributeName="opacity" values="0;0;1;1;1;1;1;1;0" dur="4s" repeatCount="indefinite"/>
+      BRAKING
+    </text>
+  </g>
+
+  <!-- car 2 -->
+  <g>
+    <text x="558" y="336" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#2b3240">VEH2</text>
+    <ellipse cx="591" cy="466" rx="92" ry="10" fill="#e2e6ec"/>
+    <rect x="500" y="360" width="170" height="96" rx="18" fill="#6ebe96" stroke="#1e2228" stroke-width="3"/>
+    <rect x="526" y="374" width="118" height="32" rx="10" fill="#d6ecdf"/>
+    <circle cx="528" cy="446" r="13" fill="#26282c"/><circle cx="535" cy="453" r="6" fill="#969ca4"/>
+    <circle cx="646" cy="446" r="13" fill="#26282c"/><circle cx="653" cy="453" r="6" fill="#969ca4"/>
+    <circle cx="654" cy="406" r="6" fill="#fff0be"/>
+    <circle cx="510" cy="406" r="6" fill="#963c3c"/>
+    <rect x="492" y="352" width="186" height="112" rx="22" fill="none" stroke="#2a6ed2" stroke-width="3" opacity="0">
+      <animate attributeName="opacity" values="0;0;1;1;0" dur="4s" repeatCount="indefinite" keyTimes="0;0.35;0.45;0.8;1"/>
+    </rect>
+  </g>
+
+  <!-- car 3 -->
+  <g>
+    <text x="938" y="336" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="bold" fill="#2b3240">VEH3</text>
+    <ellipse cx="971" cy="466" rx="92" ry="10" fill="#e2e6ec"/>
+    <rect x="880" y="360" width="170" height="96" rx="18" fill="#d6965a" stroke="#1e2228" stroke-width="3"/>
+    <rect x="906" y="374" width="118" height="32" rx="10" fill="#f0e0cd"/>
+    <circle cx="908" cy="446" r="13" fill="#26282c"/><circle cx="915" cy="453" r="6" fill="#969ca4"/>
+    <circle cx="1026" cy="446" r="13" fill="#26282c"/><circle cx="1033" cy="453" r="6" fill="#969ca4"/>
+    <circle cx="1034" cy="406" r="6" fill="#fff0be"/>
+    <circle cx="890" cy="406" r="6" fill="#963c3c"/>
+    <g opacity="0">
+      <animate attributeName="opacity" values="0;0;0;1;1;0.35;1;0" dur="4s" repeatCount="indefinite" keyTimes="0;0.5;0.62;0.68;0.8;0.85;0.92;1"/>
+      <polygon points="1042,332 1064,372 1020,372" fill="#ffba28" stroke="#785000" stroke-width="2"/>
+      <text x="1036" y="367" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" fill="#3c2800">!</text>
+      <text x="880" y="322" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold" fill="#b3541a">forward-collision warning</text>
+    </g>
+  </g>
+
+  <!-- packet pulses -->
+  <g>
+    <circle r="11" fill="#2a6ed2" stroke="#ffffff" stroke-width="2" opacity="0">
+      <animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.12;0.42;1" calcMode="linear">
+        <mpath xlink:href="#arc1"/>
+      </animateMotion>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" dur="4s" repeatCount="indefinite" keyTimes="0;0.12;0.16;0.40;0.44;1"/>
+    </circle>
+    <circle r="4" fill="#ffffff" opacity="0">
+      <animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.12;0.42;1" calcMode="linear">
+        <mpath xlink:href="#arc1"/>
+      </animateMotion>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" dur="4s" repeatCount="indefinite" keyTimes="0;0.12;0.16;0.40;0.44;1"/>
+    </circle>
+
+    <circle r="11" fill="#2a6ed2" stroke="#ffffff" stroke-width="2" opacity="0">
+      <animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.46;0.66;1" calcMode="linear">
+        <mpath xlink:href="#arc2"/>
+      </animateMotion>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" dur="4s" repeatCount="indefinite" keyTimes="0;0.46;0.50;0.64;0.68;1"/>
+    </circle>
+    <circle r="4" fill="#ffffff" opacity="0">
+      <animateMotion dur="4s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;0.46;0.66;1" calcMode="linear">
+        <mpath xlink:href="#arc2"/>
+      </animateMotion>
+      <animate attributeName="opacity" values="0;0;1;1;0;0" dur="4s" repeatCount="indefinite" keyTimes="0;0.46;0.50;0.64;0.68;1"/>
+    </circle>
+  </g>
+
+  <!-- legend -->
+  <rect x="40" y="540" width="1120" height="56" rx="12" fill="#ffffff" stroke="#ced6e2" stroke-width="2"/>
+  <text x="60" y="566" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#3c4250">1  VEH1 brakes hard</text>
+  <text x="280" y="566" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#3c4250">2  BSM sealed and broadcast (hop 0)</text>
+  <text x="600" y="566" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#3c4250">3  VEH2 relays it (hop 1)</text>
+  <text x="830" y="566" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#3c4250">4  VEH3 warns the driver</text>
+  <text x="60" y="588" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#78808c">Illustration of the implemented logic - a simulation, not real test footage. No camera or telemetry recording from the car was used.</text>
+</svg>
